@@ -23,3 +23,13 @@ export function padRange(
     end: Math.min(videoDuration, set.end + padding),
   };
 }
+
+/** Limits a requested range to the recording. */
+export function clampRange(range: TimeRange, videoDuration: number): TimeRange {
+  const start = Math.max(0, range.start);
+  const end = Math.min(videoDuration, range.end);
+  if (!(start < end)) {
+    throw new RangeError("The start must be before the end, inside the video");
+  }
+  return { start, end };
+}

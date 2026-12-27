@@ -29,3 +29,16 @@ export function videoBitrateFor({
   }
   return Math.min(videoBitrate, MAX_VIDEO_BITRATE);
 }
+
+/** Lowers the bitrate after an encoder overshot the limit with it. */
+export function correctedBitrate({
+  bitrate,
+  actualBytes,
+  maxBytes,
+}: {
+  readonly bitrate: number;
+  readonly actualBytes: number;
+  readonly maxBytes: number;
+}): number {
+  return Math.floor((bitrate * maxBytes * (1 - SAFETY_MARGIN)) / actualBytes);
+}
