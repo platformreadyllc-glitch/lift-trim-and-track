@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dev-dist/
+test-results/
+playwright-report/
+coverage/
+*.local
+.env*
+
+# Real lifting footage never goes in this public repo.
+local-videos/
+*.mp4
+*.mov
+*.webm
+!e2e/fixtures/*.mp4
