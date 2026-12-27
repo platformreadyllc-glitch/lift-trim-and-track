@@ -6,6 +6,7 @@ import { inspectVideo, type VideoInfo } from "../media/inspectVideo";
 
 export const MAX_EXPORT_BYTES = 48_000_000;
 const AUDIO_BITRATE = 128_000;
+const MAX_ATTEMPTS = 3;
 
 export interface ExportAttempt {
   readonly videoBitrate: number;
@@ -30,7 +31,7 @@ export async function trimVideo(
 ): Promise<TrimResult> {
   const range = clampRange(requestedRange, source.durationSeconds);
   const audioBitrate = source.audioCodec ? AUDIO_BITRATE : 0;
-  const firstBitrate = videoBitrateFor({
+  let bitrate = videoBitrateFor({
     maxBytes: MAX_EXPORT_BYTES,
     durationSeconds: range.end - range.start,
     audioBitrate,
@@ -42,6 +43,7 @@ export async function trimVideo(
     const clip = await exportClip(original, {
       range,
       size: limitTo1080p(source.size),
+      averageFps: source.averageFps,
       videoBitrate,
       audioBitrate,
       onProgress,
@@ -50,16 +52,15 @@ export async function trimVideo(
     return clip;
   };
 
-  // Encoders treat the bitrate as a goal. Some miss it by 2x at 60 fps.
-  let clip = await exportAt(firstBitrate);
-  if (clip.size > MAX_EXPORT_BYTES) {
-    clip = await exportAt(
-      correctedBitrate({
-        bitrate: firstBitrate,
-        actualBytes: clip.size,
-        maxBytes: MAX_EXPORT_BYTES,
-      }),
-    );
+  // Encoders treat the bitrate as a goal, so check the size they produce.
+  let clip = await exportAt(bitrate);
+  while (clip.size > MAX_EXPORT_BYTES && attempts.length < MAX_ATTEMPTS) {
+    bitrate = correctedBitrate({
+      bitrate,
+      actualBytes: clip.size,
+      maxBytes: MAX_EXPORT_BYTES,
+    });
+    clip = await exportAt(bitrate);
   }
   const exportSeconds = (performance.now() - startedAt) / 1000;
 

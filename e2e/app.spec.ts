@@ -79,3 +79,41 @@ test("exports a video that has no sound", async ({ page }) => {
     { timeout: 20_000 },
   );
 });
+
+test("keeps 60 fps video close to the requested bitrate", async ({ page }) => {
+  test.slow(); // Encodes 1080p, which takes a while on CI.
+  // Without a frame rate hint, encoders assume 30 fps and double the size.
+  const original = await generateVideo(page, 6, { fps: 60, detailed: true });
+  await page.goto("./");
+  await page.getByLabel("Video").setInputFiles({
+    name: "deadlift.mp4",
+    mimeType: "video/mp4",
+    buffer: original,
+  });
+  await page.getByLabel("Start").fill("1");
+  await page.getByLabel("End").fill("5");
+  await page.getByRole("button", { name: "Trim and export" }).click();
+  const report = page.getByRole("region", { name: "Test report" });
+  await expect(report).toContainText("asked for 12.0 Mbps", {
+    timeout: 60_000,
+  });
+  const megabytes = Number(
+    /got ([\d.]+) MB/.exec(await report.innerText())?.[1],
+  );
+  // Four seconds at 12 Mbps is 6 MB.
+  expect(megabytes).toBeLessThan(8);
+  await expect(report).toContainText(/Export: 1920x1080, 60\.0 fps, 4\.0\d s/);
+});
+
+test("asks for Chrome when the browser cannot process video", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(globalThis, "VideoDecoder");
+  });
+  await page.goto("./");
+  await expect(page.getByRole("alert")).toContainText(
+    "Open this page in Chrome",
+  );
+  await expect(page.getByLabel("Video")).toBeHidden();
+});

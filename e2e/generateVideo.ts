@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 export async function generateVideo(
   page: Page,
   seconds: number,
-  { sound = true } = {},
+  { sound = true, fps = 30, detailed = false } = {},
 ): Promise<Buffer> {
   // Encoding needs a secure page, which about:blank is not.
   await page.goto("./");
@@ -17,11 +17,14 @@ export async function generateVideo(
       .replace(/dist.*$/, "dist/bundles/mediabunny.cjs"),
   });
   const base64 = await page.evaluate(
-    async ({ duration, sound }) => {
+    async ({ duration, sound, fps, detailed }) => {
       const media = (
         globalThis as unknown as { Mediabunny: typeof import("mediabunny") }
       ).Mediabunny;
-      const canvas = new OffscreenCanvas(640, 360);
+      const canvas = new OffscreenCanvas(
+        detailed ? 1920 : 640,
+        detailed ? 1080 : 360,
+      );
       const context = canvas.getContext("2d");
       if (!context) {
         throw new Error("No canvas context");
@@ -33,7 +36,7 @@ export async function generateVideo(
       });
       const video = new media.CanvasSource(canvas, {
         codec: "avc",
-        quality: media.QUALITY_LOW,
+        quality: detailed ? media.QUALITY_HIGH : media.QUALITY_LOW,
       });
       const audio = new media.AudioBufferSource({
         codec: "opus",
@@ -53,12 +56,23 @@ export async function generateVideo(
           }),
         );
       }
-      const fps = 30;
+      const noise = new OffscreenCanvas(160, 90);
+      if (detailed) {
+        const noiseContext = noise.getContext("2d");
+        const pixels = new ImageData(160, 90);
+        for (let i = 0; i < pixels.data.length; i++) {
+          pixels.data[i] = i % 4 === 3 ? 255 : Math.random() * 255;
+        }
+        noiseContext?.putImageData(pixels, 0, 0);
+      }
       for (let frame = 0; frame < duration * fps; frame++) {
         context.fillStyle = "black";
         context.fillRect(0, 0, 640, 360);
         context.fillStyle = "white";
         context.fillRect(280, 140 + 100 * Math.sin(frame / 10), 80, 80);
+        if (detailed) {
+          context.drawImage(noise, -(frame % 40), 0, 1960, 1080);
+        }
         await video.add(frame / fps, 1 / fps);
       }
       await output.finalize();
@@ -68,7 +82,7 @@ export async function generateVideo(
       }
       return btoa(binary);
     },
-    { duration: seconds, sound },
+    { duration: seconds, sound, fps, detailed },
   );
   return Buffer.from(base64, "base64");
 }
