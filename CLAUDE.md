@@ -28,4 +28,5 @@ Create a folder when its first real code arrives.
 - Never commit real lifting footage; this repo is public. It belongs in the
   git-ignored `local-videos/`. Committed fixtures must be generated.
 - Never modify or delete the user's original videos.
-- Use conventional commit messages.
+- Use conventional commit messages. Do not credit Claude in commits or
+  pull requests.
