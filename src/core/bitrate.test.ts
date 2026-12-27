@@ -8,14 +8,15 @@ import {
 const MB = 1_000_000;
 
 describe("videoBitrateFor", () => {
-  it.each([19, 48])("keeps a one-minute clip under %i MB", (limit) => {
+  // A Pixel 10 Pro was measured at 13% over the bitrate it was asked for.
+  it.each([19, 48])("fits %i MB even when the encoder overshoots", (limit) => {
     const audioBitrate = 128_000;
     const video = videoBitrateFor({
       maxBytes: limit * MB,
       durationSeconds: 60,
       audioBitrate,
     });
-    const totalBytes = ((video + audioBitrate) * 60) / 8;
+    const totalBytes = ((video * 1.13 + audioBitrate) * 60) / 8;
     expect(totalBytes).toBeLessThan(limit * MB);
     expect(totalBytes).toBeGreaterThan(limit * MB * 0.9);
   });
