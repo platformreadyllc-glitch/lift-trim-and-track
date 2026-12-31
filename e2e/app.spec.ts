@@ -33,6 +33,26 @@ test("trims a video to the chosen times and downloads it", async ({ page }) => {
   expect(Math.abs((await clip.computeDuration()) - 3)).toBeLessThan(0.1);
 });
 
+test("finds the set and fills in the padded trim times", async ({ page }) => {
+  const original = await generateVideo(page, 22, { reps: 4 });
+  await page.goto("./");
+  await page.getByLabel("Video").setInputFiles({
+    name: "squat.mp4",
+    mimeType: "video/mp4",
+    buffer: original,
+  });
+  await page.getByRole("button", { name: "Find set" }).click();
+  await expect(page.getByRole("region", { name: "Test report" })).toContainText(
+    "4 reps",
+    { timeout: 20_000 },
+  );
+  // The reps run from 5 to 17 s, and the padding adds 2 s on each side.
+  const start = Number(await page.getByLabel("Start").inputValue());
+  const end = Number(await page.getByLabel("End").inputValue());
+  expect(Math.abs(start - 3)).toBeLessThan(0.7);
+  expect(Math.abs(end - 19)).toBeLessThan(0.7);
+});
+
 test("shares the exported clip", async ({ page }) => {
   // The real share sheet belongs to Android, so record what it would receive.
   await page.addInitScript(() => {

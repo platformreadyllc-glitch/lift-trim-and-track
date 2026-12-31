@@ -1,8 +1,14 @@
+import type { DetectedSet } from "../core/detectSet";
 import type { VideoInfo } from "../media/inspectVideo";
 import { MAX_EXPORT_BYTES, type TrimResult } from "./trimVideo";
 
 export interface PixelTest {
   readonly source: VideoInfo | null;
+  /** Null until detection has run. Its set is null when none was found. */
+  readonly detection: {
+    readonly set: DetectedSet | null;
+    readonly seconds: number;
+  } | null;
   readonly result: TrimResult | null;
   readonly error: string | null;
   readonly delivery: string | null;
@@ -10,12 +16,21 @@ export interface PixelTest {
 
 /** Describes a test run as text that can be copied off the phone. */
 export function describeTest(
-  { source, result, error, delivery }: PixelTest,
+  { source, detection, result, error, delivery }: PixelTest,
   browser: string,
 ): string {
   const lines = [`Browser: ${browser}`];
   if (source) {
     lines.push(`Original: ${describeVideo(source)}`);
+  }
+  if (detection) {
+    const { set, seconds } = detection;
+    lines.push(
+      set
+        ? `Set: ${set.range.start.toFixed(1)}-${set.range.end.toFixed(1)} s, ${set.reps} reps`
+        : "Set: none found",
+      `Detection time: ${seconds.toFixed(1)} s`,
+    );
   }
   if (result) {
     const { range, info, exportSeconds, attempts } = result;

@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 export async function generateVideo(
   page: Page,
   seconds: number,
-  { sound = true, fps = 30, detailed = false } = {},
+  { sound = true, fps = 30, detailed = false, reps = 0 } = {},
 ): Promise<Buffer> {
   // Encoding needs a secure page, which about:blank is not.
   await page.goto("./");
@@ -17,7 +17,7 @@ export async function generateVideo(
       .replace(/dist.*$/, "dist/bundles/mediabunny.cjs"),
   });
   const base64 = await page.evaluate(
-    async ({ duration, sound, fps, detailed }) => {
+    async ({ duration, sound, fps, detailed, reps }) => {
       const media = (
         globalThis as unknown as { Mediabunny: typeof import("mediabunny") }
       ).Mediabunny;
@@ -69,7 +69,13 @@ export async function generateVideo(
         context.fillStyle = "black";
         context.fillRect(0, 0, 640, 360);
         context.fillStyle = "white";
-        context.fillRect(280, 140 + 100 * Math.sin(frame / 10), 80, 80);
+        // With reps: rest 5 s, then drop and rise once every 3 s, then rest.
+        const phase = Math.min(Math.max(frame / fps - 5, 0), reps * 3) / 3;
+        const top =
+          reps > 0
+            ? 90 + 70 * (1 - Math.cos(2 * Math.PI * phase))
+            : 140 + 100 * Math.sin(frame / 10);
+        context.fillRect(280, top, 80, 80);
         if (detailed) {
           context.drawImage(noise, -(frame % 40), 0, 1960, 1080);
         }
@@ -82,7 +88,7 @@ export async function generateVideo(
       }
       return btoa(binary);
     },
-    { duration: seconds, sound, fps, detailed },
+    { duration: seconds, sound, fps, detailed, reps },
   );
   return Buffer.from(base64, "base64");
 }

@@ -1,11 +1,14 @@
 import { type ChangeEvent, useState } from "react";
+import { findSet } from "../app/findSet";
 import { describeTest, type PixelTest } from "../app/testReport";
 import { trimVideo } from "../app/trimVideo";
+import { padRange } from "../core/trimRange";
 import { downloadFile, shareFile } from "../media/deliverFile";
 import { inspectVideo } from "../media/inspectVideo";
 
 const EMPTY_TEST: PixelTest = {
   source: null,
+  detection: null,
   result: null,
   error: null,
   delivery: null,
@@ -15,7 +18,7 @@ const BUTTON =
   "rounded-lg bg-blue-600 px-4 py-3 font-medium disabled:opacity-40";
 const FIELD = "mt-1 block w-full rounded-lg bg-neutral-800 p-3";
 
-/** Milestone 1: proves that trimming and sharing work on a real phone. */
+/** Proves that set detection, trimming and sharing work on a real phone. */
 export function PixelTestPage() {
   const [original, setOriginal] = useState<File | null>(null);
   const [start, setStart] = useState("2");
@@ -53,12 +56,40 @@ export function PixelTestPage() {
     }));
   }
 
-  async function trim() {
+  async function find() {
     const { source } = test;
     if (!original || !source) {
       return;
     }
-    setTest({ ...EMPTY_TEST, source });
+    await run("Finding set...", async () => {
+      const wakeLock = await keepScreenOn();
+      try {
+        const startedAt = performance.now();
+        const set = await findSet(
+          original,
+          source.durationSeconds,
+          (progress) =>
+            setStatus(`Finding set... ${Math.round(progress * 100)}%`),
+        );
+        const seconds = (performance.now() - startedAt) / 1000;
+        if (set) {
+          const range = padRange(set.range, source.durationSeconds);
+          setStart(range.start.toFixed(1));
+          setEnd(range.end.toFixed(1));
+        }
+        return { detection: { set, seconds } };
+      } finally {
+        await wakeLock?.release();
+      }
+    });
+  }
+
+  async function trim() {
+    const { source, detection } = test;
+    if (!original || !source) {
+      return;
+    }
+    setTest({ ...EMPTY_TEST, source, detection });
     await run("Exporting...", async () => {
       const wakeLock = await keepScreenOn();
       try {
@@ -82,8 +113,8 @@ export function PixelTestPage() {
       <header>
         <h1 className="font-semibold text-2xl">Lift Trim and Track</h1>
         <p className="mt-2 text-neutral-300">
-          Phone test: pick a video, trim it, then share it. Your original is
-          never changed.
+          Phone test: pick a video, find the set, trim it, then share it. Your
+          original is never changed.
         </p>
       </header>
 
@@ -97,6 +128,15 @@ export function PixelTestPage() {
           onChange={pick}
         />
       </label>
+
+      <button
+        type="button"
+        className={BUTTON}
+        disabled={isBusy || !test.source}
+        onClick={find}
+      >
+        Find set
+      </button>
 
       <div className="grid grid-cols-2 gap-4">
         <label>
