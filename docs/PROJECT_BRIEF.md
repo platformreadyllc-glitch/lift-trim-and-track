@@ -15,7 +15,9 @@ without extra hardware.
 - Load a batch of existing videos from the phone.
 - Detect the set: just before the first rep to just after the last, with
   2 seconds of padding on each side, adjustable in settings.
-- Per-video "include walkout/setup" option, off by default.
+- Per-video "include setup and rerack" checkbox, off by default. When on, the
+  clip runs from the start of the unrack, walkout or setup to the end of the
+  rerack, if there is one.
 - Review every video on a scrubber with draggable start and end handles, then
   export all.
 - Export H.264 MP4 sized to a limit: 48 MB by default, 19 MB option. Fast trim
@@ -41,7 +43,7 @@ estimates, in-app recording with audio cues, Play Store release.
 
 - Pixel 10 Pro, Chrome on Android.
 - Stationary tripod, one set per video. Squat, bench and deadlift first.
-- Recorded as H.264, 1080p, 60 fps, with Video Boost and 10-bit HDR off.
+- Recorded as HEVC (H.265), 1080p, 60 fps, with Video Boost and 10-bit HDR off.
 - Only settings persist. An unfinished batch is lost when the app closes.
 
 ## v1 accuracy target
